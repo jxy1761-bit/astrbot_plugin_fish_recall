@@ -1,0 +1,19 @@
+name: astrbot_plugin_fish_recall
+display_name: 潮笺 · Fish Recall
+author: jxy1761-bit
+version: 1.0.0
+desc: 按私聊、人格与对话分别整理记忆，区分原话、手记和行动回执。支持检索溯源、更正、归档与可选向量检索。
+short_desc: 从原话和回执找回有出处的记忆。
+repo: https://github.com/jxy1761-bit/astrbot_plugin_fish_recall
+category: ai_context
+tags:
+- 长期记忆
+- 对话
+- 检索
+- 溯源
+astrbot_version: '>=4.30.5,<5'
+views:
+- name: recall
+  title: 潮笺
+  target: plugin_page
+  icon: views/recall/icon.svg

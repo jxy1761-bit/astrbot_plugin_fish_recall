@@ -1,0 +1,318 @@
+{
+  "binding": {
+    "type": "object",
+    "description": "私聊绑定",
+    "collapsed": false,
+    "items": {
+      "enabled": {
+        "description": "启用潮笺",
+        "type": "bool",
+        "default": false,
+        "hint": "须同时选择管理员私聊和人格。未绑定时不建库、不检索、不联动。"
+      },
+      "owner_session": {
+        "description": "管理员私聊",
+        "type": "string",
+        "default": "",
+        "hint": "用 /sid 查找已加入 AstrBot 管理员的私聊会话。发送人 ID 须与私聊 ID 一致。",
+        "_special": "umo"
+      },
+      "persona_id": {
+        "description": "人格",
+        "type": "string",
+        "default": "",
+        "hint": "须与该私聊实际使用的人格一致。切换账号、人格或对话后使用独立记忆库。",
+        "_special": "select_persona"
+      },
+      "display_name": {
+        "description": "显示名称",
+        "type": "string",
+        "default": "",
+        "hint": "可选。仅用于本地面板标题。"
+      },
+      "timezone": {
+        "description": "时区",
+        "type": "string",
+        "default": "",
+        "hint": "留空使用主机本地时区。填写 IANA 时区名称时需系统提供时区数据。"
+      }
+    }
+  },
+  "memory": {
+    "type": "object",
+    "description": "记忆与检索",
+    "collapsed": false,
+    "items": {
+      "save_turns": {
+        "description": "保存已发送对话",
+        "type": "bool",
+        "default": false,
+        "hint": "普通文本回复同时收到生成完成和消息发送事件后，保存在本地 SQLite。流式回复可能没有发送事件。"
+      },
+      "inject": {
+        "description": "自动引用记忆",
+        "type": "bool",
+        "default": false,
+        "hint": "将命中的历史片段临时加入当前对话模型请求。"
+      },
+      "details": {
+        "description": "允许面板查看明细",
+        "type": "bool",
+        "default": false,
+        "hint": "仅当前 WebUI 管理账号可查阅筛选后的原文片段。关闭后只显示统计。"
+      },
+      "automatic_limit": {
+        "description": "自动引用条数",
+        "type": "int",
+        "default": 4,
+        "hint": "1 至 12。",
+        "slider": {
+          "min": 1,
+          "max": 12,
+          "step": 1
+        }
+      },
+      "tool_limit": {
+        "description": "主动查找条数",
+        "type": "int",
+        "default": 6,
+        "hint": "1 至 20。",
+        "slider": {
+          "min": 1,
+          "max": 20,
+          "step": 1
+        }
+      },
+      "budget": {
+        "description": "单次引用正文字符数",
+        "type": "int",
+        "default": 1450,
+        "hint": "500 至 6000，来源说明另计。",
+        "slider": {
+          "min": 500,
+          "max": 6000,
+          "step": 50
+        }
+      },
+      "cooldown": {
+        "description": "自动检索跳过最近消息的秒数",
+        "type": "int",
+        "default": 120,
+        "hint": "0 至 86400，避免复述上下文中已有的消息。"
+      },
+      "metrics_days": {
+        "description": "检索统计保留天数",
+        "type": "int",
+        "default": 30,
+        "hint": "1 至 365，最多保留最近 1000 次。仅清理统计，不删除记忆。",
+        "slider": {
+          "min": 1,
+          "max": 365,
+          "step": 1
+        }
+      }
+    }
+  },
+  "tools": {
+    "type": "object",
+    "description": "模型可用工具",
+    "collapsed": true,
+    "items": {
+      "lookup": {
+        "description": "允许主动查找",
+        "type": "bool",
+        "default": false,
+        "hint": "仅在绑定私聊中开放 fish_recall_search。"
+      },
+      "notes": {
+        "description": "允许写入手记",
+        "type": "bool",
+        "default": false,
+        "hint": "仅开放 fish_recall_note，手记会作为自述标明。"
+      },
+      "archive": {
+        "description": "允许按请求归档",
+        "type": "bool",
+        "default": false,
+        "hint": "需开启主动查找。请以“归档”或“请归档”发起请求。仅可隐藏本轮刚查到的至多三条记录，保留原始数据。"
+      },
+      "archive_cooldown": {
+        "description": "归档冷却秒数",
+        "type": "int",
+        "default": 60,
+        "hint": "10 至 3600。",
+        "slider": {
+          "min": 10,
+          "max": 3600,
+          "step": 1
+        }
+      }
+    }
+  },
+  "embedding": {
+    "type": "object",
+    "description": "向量检索",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "description": "启用向量检索",
+        "type": "bool",
+        "default": false,
+        "hint": "开启并选择提供商后，会把可检索的历史片段和查询交给该提供商。请先确认其隐私政策。"
+      },
+      "provider": {
+        "description": "嵌入模型提供商",
+        "type": "string",
+        "default": "",
+        "hint": "只使用你选择的 AstrBot 提供商，未选或异常时使用本地关键词检索。更换提供商将重建向量。",
+        "_special": "select_provider_embedding"
+      },
+      "timeout": {
+        "description": "单次超时秒数",
+        "type": "int",
+        "default": 5,
+        "hint": "1 至 60。",
+        "slider": {
+          "min": 1,
+          "max": 60,
+          "step": 1
+        }
+      },
+      "batch_size": {
+        "description": "每批索引条数",
+        "type": "int",
+        "default": 4,
+        "hint": "1 至 32。",
+        "slider": {
+          "min": 1,
+          "max": 32,
+          "step": 1
+        }
+      },
+      "interval": {
+        "description": "两批索引间隔秒数",
+        "type": "int",
+        "default": 6,
+        "hint": "1 至 300。",
+        "slider": {
+          "min": 1,
+          "max": 300,
+          "step": 1
+        }
+      },
+      "threshold": {
+        "description": "向量候选最低相似度",
+        "type": "float",
+        "default": 0.64,
+        "hint": "0 至 1，越高越严格。",
+        "slider": {
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      }
+    }
+  },
+  "calendar": {
+    "type": "object",
+    "description": "纪念日",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "description": "使用纪念日核对",
+        "type": "bool",
+        "default": false,
+        "hint": "在本地管理面板展示。提问相关日期时，随自动引用或主动查找提供给当前对话模型。"
+      },
+      "birthday": {
+        "description": "角色生日",
+        "type": "string",
+        "default": "",
+        "hint": "可选，格式为 YYYY-MM-DD。"
+      },
+      "met": {
+        "description": "相识日期",
+        "type": "string",
+        "default": "",
+        "hint": "可选，格式为 YYYY-MM-DD。"
+      }
+    }
+  },
+  "tide": {
+    "type": "object",
+    "description": "潮汐联动",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "description": "读取同一对话的回执和更正",
+        "type": "bool",
+        "default": false,
+        "hint": "需在潮汐同时授权潮笺。只接受同一管理员私聊、人格与对话的结果。"
+      },
+      "plugin_id": {
+        "description": "潮汐插件 ID",
+        "type": "string",
+        "default": "",
+        "hint": "使用潮汐公开版时填写 astrbot_plugin_fish_tide，并在潮汐中选择本插件。留空不联动。"
+      },
+      "history_days": {
+        "description": "回执查询天数",
+        "type": "int",
+        "default": 7,
+        "hint": "1 至 90。",
+        "slider": {
+          "min": 1,
+          "max": 90,
+          "step": 1
+        }
+      },
+      "timeout": {
+        "type": "int",
+        "description": "查询回执超时秒数",
+        "hint": "1 至 30。",
+        "default": 3,
+        "slider": {
+          "min": 1,
+          "max": 30,
+          "step": 1
+        }
+      }
+    }
+  },
+  "peer": {
+    "type": "object",
+    "description": "配对面板",
+    "collapsed": true,
+    "items": {
+      "enabled": {
+        "description": "查看配对端汇总",
+        "type": "bool",
+        "default": false,
+        "hint": "由你指定的已认证桥接插件请求对端统计，不传入当前会话和聊天内容。"
+      },
+      "plugin_id": {
+        "description": "桥接插件 ID",
+        "type": "string",
+        "default": "",
+        "hint": "本地已启用的插件须实现 service.peer_panel('recall')。"
+      },
+      "timeout": {
+        "description": "获取统计超时秒数",
+        "type": "int",
+        "default": 5,
+        "hint": "1 至 30。",
+        "slider": {
+          "min": 1,
+          "max": 30,
+          "step": 1
+        }
+      },
+      "share": {
+        "description": "允许提供本地汇总",
+        "type": "bool",
+        "default": false,
+        "hint": "填写桥接插件 ID 后，将匿名计数开放给本地插件的 paired_snapshot 调用，不包含明细、日期和名称。"
+      }
+    }
+  }
+}
