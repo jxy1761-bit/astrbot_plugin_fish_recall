@@ -175,7 +175,11 @@ async def test_delivery_scope_and_sensitive_content(plugin):
     await plugin.completed(event, ctx, resp)
     assert plugin.library.snapshot()["counts"]["new"] == 4
     event, req = turn("我说过哪些天文学图书？", "next")
+    req.system_prompt = "Original persona"
     await plugin.recall(event, req)
+    assert req.system_prompt == "Original persona"
+    assert req.extra_user_content_parts[-1]._no_save
+    assert "[记忆来源]" in req.extra_user_content_parts[-1].text
     assert "天文学图书" in req.extra_user_content_parts[-1].text
     assert (await panel(plugin))[1]["data"]["calendar"]["birthday"] == "2000-01-01"
     rows = (await panel(plugin, detail="1", q="天文学"))[1]["data"]["rows"]
@@ -187,7 +191,13 @@ async def test_delivery_scope_and_sensitive_content(plugin):
     plugin.context.cid = "conversation-b"
     event, req = turn("我说过哪些天文学图书？", "b", cid=plugin.context.cid)
     await plugin.recall(event, req)
-    assert not req.extra_user_content_parts
+    assert not req.system_prompt
+    assert len(req.extra_user_content_parts) == 1
+    hint = req.extra_user_content_parts[0]
+    assert hint._no_save and "本轮未查到相关材料" in hint.text
+    assert not any(
+        item in hint.text for item in ("<fish_recall>", "天文学图书", answer)
+    )
     assert plugin.library.path != old.path
     main.book.delivered(
         plugin.library.path,
