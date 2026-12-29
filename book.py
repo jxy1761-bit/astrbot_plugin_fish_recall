@@ -7,13 +7,13 @@ import math
 import re
 import sqlite3
 import time
-from array import array
 from contextlib import closing
 
 from . import anchors as speech
 from . import (
     certainty,
     evidence,
+    experience,
     ledger,
     lineage,
     provenance,
@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS binding(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE, lane TEXT NOT NULL,
  stamp REAL NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, hidden INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS recency ON records(lane, stamp);
+CREATE INDEX IF NOT EXISTS by_speaker ON records(lane,kind,stamp,id);
 CREATE TABLE IF NOT EXISTS pieces(id INTEGER PRIMARY KEY, rid INTEGER NOT NULL REFERENCES records(id),
  label TEXT, line TEXT NOT NULL, expiry REAL, UNIQUE(rid,line));
 CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(terms, tokenize='unicode61');
@@ -148,6 +149,10 @@ def reference(
     *,
     threshold=0.64,
     cooldown=120,
+    followups=False,
+    details=False,
+    deep=False,
+    accelerated=False,
 ):
     """Select dated, attributable fragments without treating a plan as evidence."""
     now = time.time()
@@ -211,6 +216,10 @@ def reference(
     revisions = []
     if path.is_file():
         with closing(ledger.read(path)) as c:
+            if c.execute(
+                "SELECT value FROM binding WHERE key='identity'"
+            ).fetchone() not in (None, (bucket,)):
+                return result
             for claim, challenge, note, stamp in c.execute(
                 "SELECT disputed,challenge,note,stamp FROM revisions WHERE scope=? AND stamp<=? ORDER BY stamp DESC",
                 (bucket, now),
@@ -265,29 +274,23 @@ def reference(
     params = (now,)
     with closing(ledger.read(path)) as db:
         db.execute("BEGIN")
+        if db.execute(
+            "SELECT value FROM binding WHERE key='identity'"
+        ).fetchone() not in (None, (bucket,)):
+            return result
         match = " OR ".join('"' + k + '"' for k in sorted(terms)[:48])
         rows = db.execute(
             "SELECT DISTINCT r.id FROM words JOIN pieces p ON words.rowid=p.id JOIN records r ON r.id=p.rid WHERE words MATCH ? AND "
             + clause
-            + " ORDER BY rank LIMIT 90",
-            (match, *params),
+            + " AND p.label NOT IN ('旧表述记录','已撤销措辞') AND (NOT coalesce(p.expiry,0) OR p.expiry>?) ORDER BY rank LIMIT 90",
+            (match, *params, now),
         ).fetchall()
         ids = {r[0] for r in rows}
         sims = {}
         if vector is not None:
-            cursor = db.execute(
-                "SELECT d.rid,d.vec FROM dense d JOIN records r ON r.id=d.rid WHERE d.pending=0 AND "
-                + clause
-                + " ORDER BY d.rid DESC LIMIT 12000",
-                params,
-            )
-            while batch := cursor.fetchmany(128):
-                for rid, blob in batch:
-                    if len(blob) != vector.itemsize * len(vector):
-                        continue
-                    value = array("f")
-                    value.frombytes(blob)
-                    sims[rid] = math.sumprod(value, vector)
+            from .vectors import nearest
+
+            sims = nearest(db, vector, now, deep and explicit, accelerated, ids)
             ids.update(
                 i
                 for i in sorted(sims, key=sims.get, reverse=True)[:10]
@@ -302,6 +305,19 @@ def reference(
             tuple(sorted(ids)),
         ).fetchall()
         prefixes = speech.original_clauses(db, found, now, revisions, SPLIT)
+        follow = (
+            speech.past_exchange(
+                db,
+                [r for r in found if not any(r[1] <= rev[3] for rev in revisions)],
+                now,
+                explicit
+                or bool(re.search("那时|当时|以前|之前|上次|后来|记得|回忆", query)),
+            )
+            if followups
+            else {}
+        )
+    checks = experience.requested(query) if details else ()
+    facets = {}
     result["candidates"] = len(ids)
     partial = {i for i, _, _, _, _, _, exp in found if exp and exp <= now}
     from collections import Counter
@@ -452,6 +468,11 @@ def reference(
                 score += 3
         if len(line) > 100 and len(overlap) < 2 and not explicit:
             continue
+        if details and overlap:
+            bonus, facet = experience.weight(query, line, checks)
+            score += bonus
+            if facet:
+                facets[i, line] = facet
         pool.append((score, i, at, lane, kind, label, line))
     best = 0.0
     chosen = set()
@@ -502,6 +523,8 @@ def reference(
                 "text": line,
                 "proof": proof,
                 "prefix": prefixes.get((i, line)),
+                "exchange": follow.get((i, line)),
+                "facet": facets.get((i, line)),
                 "repeated": (i, line) in repeated,
                 "verified": label != "主体更正" and kind in ("对方原话", "我的原话"),
             }
@@ -589,6 +612,10 @@ def render(result, query="", explicit=False, budget=1450):
                 channel += "·" + note
         elif speech.RELATIVE.search(r["text"]) or re.search("刚才|刚刚", r["text"]):
             channel += "·记录日未必是事件日"
+        if r.get("exchange"):
+            channel += "·" + r["exchange"]
+        if r.get("facet") and r["facet"] in r["text"]:
+            channel += "·相关分项「" + r["facet"] + "」"
         lines.append(f"#{r['source']} {at} {channel}·{kind}·{r['label']} ｜{r['text']}")
         sources[lines[-1]] = r
     lines.sort(key=lambda line: "主体更正" not in line)

@@ -16,7 +16,16 @@ from astrbot.api.web import error_response, json_response, request
 from astrbot.core.agent.message import TextPart
 from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
 
-from . import anniversaries, book, certainty, evidence, ledger, lineage, retrieval
+from . import (
+    anniversaries,
+    book,
+    certainty,
+    evidence,
+    ledger,
+    lineage,
+    retrieval,
+    timeline,
+)
 from .library import Library, bounded
 
 
@@ -162,7 +171,7 @@ class FishRecall(Star):
             if not current or not self.owner or cid and current != cid:
                 return None
             scope = ledger.scope(self.owner, current, self.persona)
-            if cid is None and not await self._valid_scope(scope):
+            if not await self._valid_scope(scope):
                 return None
             if self.library and self.library.scope == scope:
                 return self.library
@@ -359,6 +368,7 @@ class FishRecall(Star):
             or book.UNSAFE.search(query)
         ):
             return "", []
+        plugin = None
         receipts = []
         days = bounded(self.tide.get("history_days"), 1, 90, 7)
         try:
@@ -371,11 +381,94 @@ class FishRecall(Star):
         except Exception as exc:
             self.logger.warning("Partner receipts unavailable: %s", type(exc).__name__)
         text, ids = await library.search(query, mid, receipts, days, explicit)
+        if (
+            plugin
+            and self.tide.get("events") is True
+            and hasattr(plugin, "recall_events")
+        ):
+            try:
+                enriched = await asyncio.wait_for(
+                    plugin.recall_events(
+                        self.owner, library.scope, query, days, explicit, text
+                    ),
+                    timeout=bounded(self.tide.get("timeout"), 1, 30, 3),
+                )
+                if isinstance(enriched, str) and enriched != text:
+                    text = enriched
+                    ids = [
+                        rid
+                        for rid in ids
+                        if any(
+                            line.startswith(f"#{rid} ") for line in text.splitlines()
+                        )
+                    ]
+            except Exception as exc:
+                self.logger.warning(
+                    "Optional event lookup unavailable: %s", type(exc).__name__
+                )
+        if (
+            plugin
+            and self.tide.get("plans") is True
+            and hasattr(plugin, "recall_agreements")
+            and re.search(
+                "约定|约好|约了|约会|改期|撤回|碰头|赴约|履约|失约|答应过|说好|待办",
+                query,
+            )
+        ):
+            try:
+                plans = await asyncio.wait_for(
+                    plugin.recall_agreements(self.owner, library.scope),
+                    timeout=bounded(self.tide.get("timeout"), 1, 30, 3),
+                )
+                lines = []
+                for row in plans:
+                    body = row["body"]
+                    if not evidence.safe(body):
+                        continue
+                    if row["kind"] == "串门约定" and not re.search(
+                        "同伴|串门|共同|碰头|一起|双方", query
+                    ):
+                        continue
+                    words = ledger.terms(query) - ledger.terms(
+                        "以前 最近 约定 答应 说好 事情 什么 哪些 我们 怎么 有没有"
+                    )
+                    if not words.intersection(ledger.terms(body)) and not re.search(
+                        "哪些|什么约定|待办|改期|撤回|碰头", query
+                    ):
+                        continue
+                    lines.append(
+                        f"登记 {row['at']} · {row['kind']} · {row['status']} · 截止 {row['deadline']} ｜{body}"
+                    )
+                    if len(lines) == 3:
+                        break
+                if lines:
+                    text = (
+                        "【潮汐约定 · UTC+8】登记状态仅供核对，口头提议不能证明已改期或完成。\n"
+                        + "\n".join(lines)
+                        + "\n"
+                        + text
+                    )
+            except Exception as exc:
+                self.logger.warning(
+                    "Agreement lookup unavailable: %s", type(exc).__name__
+                )
         dates = anniversaries.render(
             self.config.get("calendar", {}), query, time.time()
         )
         if dates:
             text = dates + "\n" + text
+        maximum = bounded(self.memory.get("budget"), 500, 6000, 1450) + 600
+        if (
+            len(text) > maximum
+            and plugin
+            and (self.tide.get("plans") or self.tide.get("events"))
+        ):
+            text = text[:maximum].rpartition("\n")[0]
+            ids = [
+                rid
+                for rid in ids
+                if any(line.startswith(f"#{rid} ") for line in text.splitlines())
+            ]
         return text, ids
 
     @filter.on_llm_request(priority=-1500000)
@@ -404,6 +497,8 @@ class FishRecall(Star):
                 return
             if self.tools.get("lookup") is True:
                 allowed.add("fish_recall_search")
+                if self.tools.get("timeline") is True:
+                    allowed.add("fish_recall_timeline")
                 if self.tools.get("archive") is True:
                     allowed.add("fish_recall_archive")
             if self.tools.get("notes") is True:
@@ -418,6 +513,7 @@ class FishRecall(Star):
                     "fish_recall_search",
                     "fish_recall_note",
                     "fish_recall_archive",
+                    "fish_recall_timeline",
                 } - allowed:
                     req.func_tool.remove_tool(tool)
         incoming = str(event.get_message_str() or "")
@@ -557,7 +653,37 @@ class FishRecall(Star):
         if not await self._access(event):
             return "会话已切换。"
         event._fish_recall_ids = set(ids)
+        event._fish_recall_scope = library.scope
         return text or certainty.EMPTY
+
+    @filter.llm_tool(name="fish_recall_timeline")
+    async def fish_recall_timeline(
+        self, event: AstrMessageEvent, day: str, topic: str
+    ) -> str:
+        """按日期和具体短语查看当前会话的发言时间线，仅作核对。
+
+        Args:
+            day(string): 配置时区内的一天，格式 YYYY-MM-DD。
+            topic(string): 要核对的连续短语，至少两个字符。
+        """
+        library = await self._access(event)
+        if (
+            not library
+            or self.tools.get("lookup") is not True
+            or self.tools.get("timeline") is not True
+        ):
+            return "本轮未授权时间线。"
+        event._fish_recall_ids = set()
+        text = await asyncio.to_thread(
+            timeline.dated,
+            library.path,
+            library.scope,
+            day,
+            topic,
+            bounded(self.memory.get("tool_limit"), 1, 20, 6),
+            bounded(self.memory.get("budget"), 500, 6000, 1450),
+        )
+        return text if await self._access(event) is library else "会话已切换。"
 
     @filter.llm_tool(name="fish_recall_note")
     async def fish_recall_note(self, event: AstrMessageEvent, memory: str) -> str:
@@ -609,6 +735,7 @@ class FishRecall(Star):
             not library
             or self.tools.get("lookup") is not True
             or self.tools.get("archive") is not True
+            or getattr(event, "_fish_recall_scope", None) != library.scope
             or not isinstance(memory_ids, list)
             or not 1 <= len(memory_ids) <= 3
             or not re.match(

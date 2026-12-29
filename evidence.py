@@ -186,7 +186,21 @@ def attach(path, scope, result, receipts, query, days):
                 or not isinstance(item, str)
                 or item
                 and (not safe(item) or len(item) > 36)
-                or not ((item and item in query) or kind in query)
+                or not (
+                    (item and item in query)
+                    or kind in query
+                    or (
+                        not item
+                        and re.search(
+                            {
+                                "工资": "工钱|薪水|发薪|挣了多少",
+                                "车费": "乘车费|路费|交通费",
+                                "购入": "买过|买了什么|购买",
+                            }[kind],
+                            query,
+                        )
+                    )
+                )
             ):
                 continue
             seen.add(key)
@@ -206,9 +220,10 @@ def attach(path, scope, result, receipts, query, days):
             if item:
                 for pid, line in db.execute(
                     """SELECT p.id,p.line FROM pieces p JOIN records r ON r.id=p.rid
-                    WHERE NOT r.hidden AND r.stamp BETWEEN ? AND ? AND instr(p.line,?)>0
+                    WHERE r.lane='owner' AND NOT r.hidden AND r.stamp BETWEEN ? AND ? AND instr(p.line,?)>0
+                    AND (NOT coalesce(p.expiry,0) OR p.expiry>?)
                     AND p.label NOT IN ('已撤销措辞','旧表述记录') LIMIT 32""",
-                    (stamp - 172800, stamp + 172800, item),
+                    (stamp - 172800, min(now, stamp + 172800), item, now),
                 ):
                     if safe(line):
                         db.execute(

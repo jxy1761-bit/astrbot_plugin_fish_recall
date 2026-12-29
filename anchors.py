@@ -6,7 +6,7 @@ import re
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import evidence, ledger, lineage, provenance
+from . import evidence, ledger, lineage, provenance, retrieval
 
 QUOTES = {"我的原话", "对方原话"}
 _DAYS = {
@@ -144,6 +144,56 @@ def rank(pool, query, explicit):
             ranked.extend(lineage.rank(group, query, explicit)[0])
         ranked.sort(reverse=True)
     return ranked, repeated
+
+
+_FRICTION = re.compile(
+    r"哪有你这样的|哪门子|嘴上不饶人|拿.{0,5}戳我|说风凉话|(?:你|我).{0,16}(?:生气|伤心|埋怨|责备|无语|失望)|"
+    r"你.{0,16}(?:都没|都不|还没).{0,20}(?:却|居然|竟然|反倒)"
+)
+_FOLLOWUP = re.compile(
+    r"我(?:刚才|刚刚)?(?:说|指)的是|我没(?:有|在)?(?:怪|责备)你|不(?:再|想)?(?:怪|埋怨)你了|"
+    r"我(?:刚才|刚刚)?说错了|误会解开了|我们和好了|翻篇了"
+)
+
+
+def past_exchange(db, found, now, retrospective):
+    """Keep a prior disagreement with its immediate, visible owner follow-up."""
+    notes = {}
+    for rid, at, lane, kind, label, line, expiry in found[:300]:
+        if (
+            lane != "owner"
+            or kind not in QUOTES
+            or not _FRICTION.search(line)
+            or label == provenance.RETIRED
+            or (expiry and expiry <= now)
+        ):
+            continue
+        # The next owner message is a separate source, never part of the quote.
+        key = (rid, line)
+        if not retrospective:
+            notes[key] = ""
+            continue
+        row = db.execute(
+            """SELECT r.id,r.stamp,p.line FROM records r
+               LEFT JOIN pieces p ON p.rid=r.id AND p.line=r.body AND NOT r.hidden
+                 AND p.label NOT IN ('已撤销措辞','旧表述记录')
+                 AND (NOT coalesce(p.expiry,0) OR p.expiry>?)
+               WHERE r.lane='owner' AND r.kind='对方原话' AND r.stamp>? AND r.stamp<=?
+               ORDER BY r.stamp,r.id LIMIT 1""",
+            (now, at, min(now, at + 900)),
+        ).fetchone()
+        notes[key] = "当时的交流，不代表当前态度"
+        if (
+            row
+            and row[2]
+            and len(row[2]) <= 100
+            and _FOLLOWUP.search(row[2])
+            and evidence.safe(row[2])
+            and not retrieval.PRIVATE.search(row[2])
+            and not provenance.TEMPLATE.search(row[2])
+        ):
+            notes[key] += f"。后续用户原话 #{row[0]} {ledger.date(row[1])}「{row[2]}」"
+    return notes
 
 
 def original_clauses(db, found, now, revisions, split):

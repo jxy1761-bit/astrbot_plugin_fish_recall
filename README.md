@@ -1,12 +1,35 @@
 # 潮笺 · Fish Recall
 
-[English](docs/en.md) · [GitHub 仓库](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall) · [下载稳定版](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/latest) · [AstrBot 官方插件市场](https://cloud.astrbot.app/market) · [问题反馈](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/issues)
+**当前稳定版 [v1.1.0](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/tag/v1.1.0) 仅在 GitHub 发布。** 2027 年 1 月和 2 月暂停更新。问题可在 [Issues](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/issues) 留言，请附版本、复现步骤及脱敏日志。DSH 移植版为实验项目，不提供长期维护。
+
+**[下载安装包](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/download/v1.1.0/astrbot_plugin_fish_recall-1.1.0.zip) · [核对 SHA-256](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/download/v1.1.0/astrbot_plugin_fish_recall-1.1.0.zip.sha256)**
+
+只通过 GitHub 仓库或 Release 安装。原先用其他来源安装的用户，先备份插件、配置和数据，再在副本验证新版本。保留同名自定义版本，避免安装两份。需要固定版本的 Agent 请校验 ZIP 后再上传，核对元数据中的插件名、作者和版本。
+
+[English](docs/en.md) · [GitHub 仓库](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall) · [下载稳定版](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/latest) · [问题反馈](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/issues)
 
 “海边相册最后取了什么名字？”潮笺可以找出当时的原话，标明谁说的、什么时候说的。再问“后来买了相册吗？”，一句“我准备买”只能证明有这个打算。接入潮汐后，模型还可以核对支持的行动回执。
 
 **单独安装即可使用。** 潮笺为一个管理员私聊整理长期记忆。用户发言、角色回答和角色手记分别标注来源。关键词检索在本机运行，无需额外 API 密钥、嵌入模型或潮汐。对话仍使用 AstrBot 已配置的聊天模型。
 
 ![潮笺面板的蓝色小鱼、收录统计和检索来源，使用演示数据](docs/dashboard.png)
+
+## 潮笺 1.1.0 使用示例
+
+所有新开关默认关闭。先在「记忆」设置里按需开启保存和自动引用，或者授权主动查找。下面的选项可单独选择。
+
+| 想解决的问题 | 选项与例子 |
+| --- | --- |
+| “那后来呢？”缺了主语 | 开启 `memory.continuity`。自动引用只在本机参考最近 15 分钟内同一私聊、人格和对话里上一条仍可见的完整用户原话。遇到已归档、过期或不适宜的上一条会停止衔接。补全后的检索词不会另发给嵌入服务。 |
+| 一次分歧后来已澄清 | 开启 `memory.followups`。回看旧分歧时，符合条件的后续说明会另列说话人、时间与来源编号，不能代表现在的态度。 |
+| “参观用了多久？”总找到出发时间 | 开启 `memory.properties`，优先匹配时长、数量、属性和明确的纠正或建议。只标出可独立理解的分项，保留原文。 |
+| 想看某天的先后顺序 | 同时开启 `tools.lookup` 和 `tools.timeline`，允许人格调用 `fish_recall_timeline`。例如“按时间查 2026-08-20 提到‘海边相册’的发言”。按所设时区和连续短语过滤，只读本会话的可见原话和手记。此查询不授予归档权限。 |
+| 旧向量太多 | 使用已有嵌入模型时，`embedding.deep` 允许主动查找扫描超过最近 12000 条的向量，耗时可能增加。自动引用仍限制扫描量。`embedding.accelerated` 优先使用已装的 NumPy，缺失时用标准库，不安装额外服务。 |
+| 核对游戏经历 | 按下文完成双方联动，潮汐 1.2.0 选择外部世界并开启 `world.event_recall`，潮笺另开 `tide.events`。回查天数由 `tide.history_days` 控制，最多 90 天。游戏对话还要在潮汐单独授权并指定同伴。 |
+
+**核对约定**　两个插件先按 README 说明互相绑定，再在潮汐打开 `memory.share_plans`，在潮笺打开 `tide.plans`。试问“周末有哪些约定？”仅回查当前会话近 90 天内带明确来源的登记记录，最多返回 3 项。共同安排需要已确认的记录。未绑定到该会话的旧条目和手动条目不在回查范围内。纯陪伴也支持这项联动。
+
+本地关键词查询不需要向量或游戏。模型能看到提供给它的检索结果。用户原话、角色手记和世界回执分开标注，能证明的范围各不相同。切换私聊、人格或对话后，先前检索出的编号不能继续用于归档。
 
 ## 交给 Agent 一键部署
 
@@ -19,7 +42,7 @@
 
 先核对目标实例、版本、已安装和加载失败列表、原有配置与数据。已有同名插件时核实来源。
 同版正常就复用。只在授权升级时备份后更新这一个插件。遇到本地修改、其他来源、保护规则或遗留数据，先保留并报告冲突，不覆盖、不删除。
-新装优先从官方默认插件源匹配名称、作者和仓库。查不到时从上方仓库安装，指定版本用发行页对应 ZIP。
+只从上方 GitHub 仓库安装，固定版本使用发行页中校验通过的 ZIP。
 按仓库 README 检查该实例支持的管理 API 或使用 WebUI。保留原设置，只合并我明确授权的字段。
 未指定功能就只安装。缺私聊或人格时保持未绑定。不要自动开收录、引用、明细、工具、向量、配对或潮汐联动。
 验证加载状态、实际版本和配置回读。未经授权不发测试消息、不查看原文、不改 AstrBot 核心或其他插件。
@@ -28,16 +51,14 @@
 
 例如，想让角色记住以后的对话并在合适时引用，可补充一句“使用我已指定的管理员私聊和当前人格，开启保存已发送对话与自动引用，其余不变”。如果 Agent 只有聊天权限，它无法直接操作管理面板，可改用下方手动步骤。
 
-## 从官方市场或 GitHub 安装
+## 从 GitHub 安装
 
 运行环境为 **AstrBot 4.30.5 或更新的 4.x**。源码部署使用 Python 3.12 或更高版本。先确认机器人已能在目标平台完成一次普通私聊。插件不额外要求 Python 运行依赖。
 
 | 安装入口 | 操作 |
 | --- | --- |
-| 官方插件市场 | 在 AstrBot WebUI 的「插件 → 插件市场」选择默认源，搜索「潮笺」或 `astrbot_plugin_fish_recall`。核对作者 `jxy1761-bit`、仓库和兼容版本后安装。收录与版本以当前市场为准。 |
-| GitHub 仓库 | 在「插件 → 已安装」或「插件市场」点「安装插件（＋）→ 从链接安装」，填 `https://github.com/jxy1761-bit/astrbot_plugin_fish_recall`。市场暂时搜不到时也能这样装。 |
+| GitHub 仓库 | 在「插件 → 已安装」点「安装插件（＋）→ 从链接安装」，填 `https://github.com/jxy1761-bit/astrbot_plugin_fish_recall`。 |
 | 指定版本或手动上传 | 从 [Releases](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases) 选择目标版本，下载作者发布的 `astrbot_plugin_fish_recall-版本号.zip`。按该版说明核对 SHA-256 后，在「安装插件（＋）→ 从文件安装」上传完整 ZIP。 |
-| 可选的作者插件源 | 想在同一个列表浏览两款插件，可在「插件源管理 → 添加插件源」填 `https://raw.githubusercontent.com/jxy1761-bit/astrbot_plugin_fish_tide/market/market.json`。此源由作者维护，添加后仍需单独选择安装。 |
 
 同一实例只选一种安装方式。完成后在「已安装」核对版本和加载状态，确认插件已打开，目标私聊生效的「配置文件 → 插件」允许使用潮笺。详见 [AstrBot 插件管理说明](https://docs.astrbot.app/use/plugin.html)。
 
@@ -76,14 +97,14 @@
 - **纪念日**在 `calendar.enabled` 开启后可填 `calendar.birthday` 和 `calendar.met`，用 `YYYY-MM-DD` 格式登记角色生日和相识日期。有效日期显示在本机面板，相关提问触发自动引用或主动查找时可供模型核对。
 - **配对面板**需要另配可信、已认证的桥接插件。在 `peer.plugin_id` 指定桥接插件。查看端开 `peer.enabled`，通过桥接的 `service.peer_panel("recall")` 获取统计。提供端开 `peer.share` 后可由本地桥接调用 `paired_snapshot()`。仅共享汇总数字，不传聊天原文、显示名称和纪念日。配对不会合并两端记忆。
 
-## 连接潮汐 1.1.0
+## 连接潮汐 1.2.0
 
 在**同一个 AstrBot 实例**装好 [潮汐](https://github.com/jxy1761-bit/astrbot_plugin_fish_tide)，两边绑定同一管理员私聊与实际人格，使用同一个当前对话。保存以下两处设置。无需安装配对桥接。
 
 | 插件 | 设置位置 | 需要的值 |
 | --- | --- | --- |
 | 潮笺 | 潮汐联动 → 读取同一对话的回执和更正、潮汐插件 ID | `tide.enabled = true`，`tide.plugin_id = "astrbot_plugin_fish_tide"` |
-| 潮汐 1.1.0 | 潮笺联动 → 与潮笺联动、潮笺插件 ID | `memory.recall_enabled = true`，`memory.recall_plugin = "astrbot_plugin_fish_recall"` |
+| 潮汐 1.2.0 | 潮笺联动 → 与潮笺联动、潮笺插件 ID | `memory.recall_enabled = true`，`memory.recall_plugin = "astrbot_plugin_fish_recall"` |
 
 - **纯陪伴**可传递异议更正线索，不提供世界回执。接收更正还要在潮笺打开「保存已发送对话」，在潮汐「情绪与约定」选择「送达后分析模型」。仅当近期角色原话与本轮异议能核对、原话已收录时，相关说法才可能被排除。更正不会改写聊天历史。
 - **外部世界**还需在潮汐完成世界服务配置。潮笺在自动引用或主动查找时按需查询同一对话的购入、工资和车费回执，默认回查 7 天，超时 3 秒。可以问“最近有购入记录吗？”或提及完整物品名。回执只证明列出的动作，查不到也不能断言从未发生。
@@ -99,8 +120,8 @@
 | 步骤 | 请求与检查 |
 | --- | --- |
 | 1. 盘点 | `GET {P}` 和 `GET {P}/failed`。核对 `name`、`author`、`repo`、`root_dir_name`、`version`、`activated`、`failed` 和 `install_source`。同名失败项也要保护。 |
-| 2. 选择来源 | `GET {P}/market` 查默认市场。匹配后向 `POST {P}/install/github` 提交 `repository`、`install_method: "market"` 和实际 `market_plugin_id`。后者取市场记录给出的 ID，缺省时按条目的 `author/name` 拼接。只有自定义市场才额外提供对应的 `registry_url`。 |
-| 3. 直接安装的备选方式 | 没有匹配的市场条目时，向 `POST {P}/install/github` 发送 `{"repository":"https://github.com/jxy1761-bit/astrbot_plugin_fish_recall"}`。若固定版本，改用 `POST {P}/install/upload`，以 multipart 表单的 `file` 字段上传已核验的 ZIP。只执行一种安装操作。 |
+| 2. 选择来源 | 在本页 GitHub Releases 核实作者、插件名、兼容版本和 SHA-256。固定版本选 ZIP。 |
+| 3. 安装 | 向 `POST {P}/install/github` 发送 `{"repository":"https://github.com/jxy1761-bit/astrbot_plugin_fish_recall"}`。若固定版本，改用 `POST {P}/install/upload`，以 multipart 表单的 `file` 字段上传已核验的 ZIP。只执行一种安装操作。 |
 | 4. 配置 | `GET {P}/{name}/config` 读取 `data.config` 与 `data.metadata[name].items`。按实际 schema 逐层合并授权字段，保留其余项。配置和 schema 缺失、敏感值被遮罩或写入前发现并发变化时，停止覆盖并重新核对。 |
 | 5. 保存与回读 | 仅有变更时 `PUT {P}/{name}/config`，请求体为 JSON 对象，`config` 字段放合并后的完整配置。保存会触发热重载。重新读取配置和插件列表，核对版本、激活状态、失败项和生效字段。若明确授权打开已停用的插件，用 `PATCH {P}/{name}/enabled` 发送 `{"enabled":true}`。 |
 | 6. 已授权升级 | 先按下节备份。核对来源和目标版本，确认 `updates_enabled` 为真后，可对 `POST {P}/{name}/update` 发送 `{}`。返回后重新盘点和回读。超时或重载失败时先复查，配置可能已经写入。 |
@@ -131,7 +152,7 @@ CLI 复制文件后仍需确认实例已加载插件。必要时按原部署方�
 
 ## 升级、备份与回滚
 
-1. 在「已安装」核对来源和版本，对照 [版本发布记录](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases)。市场和仓库来源可在有更新时单独更新潮笺。文件安装若不支持在线更新，请用已核验的目标 ZIP。重载只重读已有代码。
+1. 在「已安装」核对来源和版本，对照 [版本发布记录](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases)。已核实来源为此 GitHub 仓库时，可单独更新潮笺。文件安装若不支持在线更新，请用已核验的目标 ZIP。重载只重读已有代码。
 2. **先保留可恢复副本。** 识别实例实际使用的持久化 `data` 目录，容器部署要核对挂载。停用潮笺并确认没有写入后，备份插件代码目录、对应配置和整个插件数据目录，保留 SQLite 附属文件。默认位置如下，代码目录名以 `root_dir_name` 为准。
 
    | 内容 | 相对实例根目录的常见位置 |
@@ -146,7 +167,7 @@ CLI 复制文件后仍需确认实例已加载插件。必要时按原部署方�
 
 | 现象 | 先检查 |
 | --- | --- |
-| 市场搜不到或安装失败 | 检查当前插件源、版本兼容性和 AstrBot 所在主机或容器能否访问 GitHub。可使用发行版 ZIP。在「已安装」的加载失败列表和「数据与日志 → 日志」查看原因。 |
+| 安装失败 | 检查 GitHub 仓库地址、版本兼容性和 AstrBot 所在主机或容器能否访问 GitHub。可使用发行版 ZIP。在「已安装」的加载失败列表和「数据与日志 → 日志」查看原因。 |
 | 面板提示未配置或等待消息 | 检查插件总开关、私聊绑定开关、管理员、完整 `/sid`、实际人格和时区。只启用绑定不会自动保存对话。 |
 | 有聊天却没有新记录 | 检查「保存已发送对话」、当前对话 ID 以及回复形式。敏感内容过滤、分段、语音或未触发发送事件都可能导致跳过。 |
 | 找不到旧内容或工具没出现 | 核对原对话、自动引用冷却、工具授权和人格能力。查看「最近检索」区分没有检索与检索未命中。 |

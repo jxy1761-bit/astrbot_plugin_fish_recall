@@ -110,6 +110,24 @@
           "max": 365,
           "step": 1
         }
+      },
+      "continuity": {
+        "description": "本机短追问衔接",
+        "hint": "对“后来呢”等追问，仅在本机参考十五分钟内上条仍可见、未过期的用户原话。",
+        "type": "bool",
+        "default": false
+      },
+      "followups": {
+        "description": "回看当时的后续交流",
+        "hint": "查阅旧分歧时，单独标记随后十五分钟内有依据的回应，不代替原话。",
+        "type": "bool",
+        "default": false
+      },
+      "properties": {
+        "description": "按问题细节排序",
+        "hint": "区分数量、时长、属性、建议与纠正，保留列表的原始上下文。",
+        "type": "bool",
+        "default": false
       }
     }
   },
@@ -146,6 +164,12 @@
           "max": 3600,
           "step": 1
         }
+      },
+      "timeline": {
+        "description": "按日期和短语查看时间线",
+        "hint": "须同时打开主动查找，仅查当前会话中可见的原话和手记，时间线不授权归档。",
+        "type": "bool",
+        "default": false
       }
     }
   },
@@ -210,6 +234,18 @@
           "max": 1,
           "step": 0.01
         }
+      },
+      "accelerated": {
+        "description": "可选本机向量加速",
+        "hint": "使用宿主已有的 NumPy，缺少时回退到标准库。不会安装依赖。",
+        "type": "bool",
+        "default": false
+      },
+      "deep": {
+        "description": "主动查找时扫描较早向量",
+        "hint": "仅影响已启用向量的手动查找，耗时随库大小增加。",
+        "type": "bool",
+        "default": false
       }
     }
   },
@@ -276,6 +312,18 @@
           "max": 30,
           "step": 1
         }
+      },
+      "events": {
+        "description": "允许检索潮汐世界经历",
+        "hint": "还需双方联动并在潮汐外部世界中开启经历索引，遵循原有回查天数。",
+        "type": "bool",
+        "default": false
+      },
+      "plans": {
+        "description": "从潮汐核对本会话的约定",
+        "hint": "双方须授权，仅用于与约定、改期和撤回有关的提问。没有作用域的旧档案不导入。",
+        "type": "bool",
+        "default": false
       }
     }
   },

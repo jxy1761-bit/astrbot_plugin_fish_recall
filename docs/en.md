@@ -1,6 +1,10 @@
 # Fish Recall · 潮笺
 
-[中文说明](../README.md) · [GitHub](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall) · [Latest release](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/latest) · [AstrBot Plugin Market](https://cloud.astrbot.app/market) · [Issues](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/issues)
+**[v1.1.0](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/tag/v1.1.0) ships on GitHub only.** No releases are planned for January or February 2027. The DSH ports are experimental and have no long-term maintenance. Use the repository or the release ZIP with its SHA-256 checksum.
+
+New options are off by default. Use `memory.continuity` for short follow-ups in the same conversation, `memory.followups` for separately attributed clarifications, and `memory.properties` for quantity and attribute matching. Enable both `tools.lookup` and `tools.timeline` for `fish_recall_timeline` by day and literal phrase. Timeline lookups grant no archive rights. With embeddings configured, `embedding.deep` extends manual search beyond the newest 12,000 vectors. Optional `embedding.accelerated` uses NumPy if available. For external events, link Tide 1.2.0 in both plugins and enable `tide.events` in Recall and `world.event_recall` in Tide's external mode. The default lookback is seven days. Local text search works independently. To review agreements in either mode, enable both integrations, Tide's `memory.share_plans` and Recall's `tide.plans`. Only records explicitly tied to the current conversation qualify.
+
+[中文说明](../README.md) · [GitHub](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall) · [Latest release](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases/latest) · [Issues](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/issues)
 
 Fish Recall helps one AstrBot persona find earlier messages in a private administrator chat. Each excerpt identifies who spoke and when. A personal note can describe a plan. An independent receipt can confirm a supported action. The plugin keeps these sources distinct.
 
@@ -20,8 +24,7 @@ Plugin name astrbot_plugin_fish_recall, author jxy1761-bit, AstrBot >=4.30.5 and
 Check the target, version, installed and failed plugins, existing settings and data first.
 Reuse a healthy installation of the same version. Only upgrade this plugin if authorized, after a backup.
 Preserve local edits, protected installs, other builds and orphaned data. Report conflicts before replacing anything.
-For a new install, verify the name, author and repository in the default official market.
-If unavailable, use the repository above. For a pinned version, use the matching release ZIP.
+Use only the GitHub repository above or a verified release ZIP for a pinned version.
 Follow the README deployment procedure via the supported management API or WebUI.
 Merge only the settings I authorized. With no feature request, install only. Never guess the session or persona.
 Keep unrelated settings unchanged. Do not modify AstrBot core, send test messages or inspect chat content without permission.
@@ -36,10 +39,8 @@ Use **AstrBot 4.30.5 or a later 4.x release**. Source deployments require Python
 
 | Source | Steps |
 | --- | --- |
-| Official market | In WebUI, open Plugins → Plugin Market, select the default registry and search for `astrbot_plugin_fish_recall` or 潮笺. Verify the author `jxy1761-bit`, repository and supported version. Availability depends on the current listing. |
-| GitHub | If the market entry is unavailable, choose Install Plugin (+) → Install from URL in Installed or Plugin Market. Enter `https://github.com/jxy1761-bit/astrbot_plugin_fish_recall`. |
+| GitHub | Choose Install Plugin (+) → Install from URL in Installed. Enter `https://github.com/jxy1761-bit/astrbot_plugin_fish_recall`. |
 | Release ZIP | Select the version on [Releases](https://github.com/jxy1761-bit/astrbot_plugin_fish_recall/releases), download the author's `astrbot_plugin_fish_recall-<version>.zip`, verify its published SHA-256 and choose Install from File. |
-| Optional custom registry | To browse both plugins, add `https://raw.githubusercontent.com/jxy1761-bit/astrbot_plugin_fish_tide/market/market.json` in plugin source management. This registry is maintained by the author. Select each plugin separately. |
 
 Use one installation method. In Installed, verify the version, loading status and activation switch. Check that the configuration profile assigned to the chat permits the plugin. See [AstrBot's plugin guide](https://docs.astrbot.app/en/use/plugin.html).
 
@@ -76,14 +77,14 @@ Since version 1.0.1, retrieved content and source guidance are attached temporar
 - **Calendar** uses `calendar.enabled` with optional `calendar.birthday` and `calendar.met` dates in `YYYY-MM-DD` format. Valid past or current dates can appear on the local panel and in relevant retrieval requests.
 - **Peer statistics** require a trusted authenticated bridge identified by `peer.plugin_id`. The viewing side enables `peer.enabled` to call `service.peer_panel("recall")`. The sharing side enables `peer.share` to make totals available to a local bridge through `paired_snapshot()`. Chat text, names and dates are excluded. Libraries stay separate.
 
-## Connect Fish Tide 1.1.0
+## Connect Fish Tide 1.2.0
 
 Install [Fish Tide](https://github.com/jxy1761-bit/astrbot_plugin_fish_tide) on the same instance and bind both plugins to the same administrator session, persona and current conversation. No peer bridge is required.
 
 | Plugin | Settings group | Values |
 | --- | --- | --- |
 | Recall | 潮汐联动 | `tide.enabled = true` and `tide.plugin_id = "astrbot_plugin_fish_tide"` |
-| Tide 1.1.0 | 潮笺联动 | `memory.recall_enabled = true` and `memory.recall_plugin = "astrbot_plugin_fish_recall"` |
+| Tide 1.2.0 | 潮笺联动 | `memory.recall_enabled = true` and `memory.recall_plugin = "astrbot_plugin_fish_recall"` |
 
 **Companion mode (纯陪伴)** can provide correction signals without world receipts. Enable saving delivered turns in Recall and choose Tide's post-delivery analysis model under 情绪与约定. A challenge can suppress a disputed statement when it matches a recent saved assistant quote. The original conversation stays intact.
 
@@ -98,8 +99,8 @@ These steps follow the [AstrBot 4.30.5 plugin routes](https://github.com/AstrBot
 In the examples below, replace `{P}` with `/api/v1/plugins`. The local `{name}` is `astrbot_plugin_fish_recall`. Require a successful HTTP response and `status: "ok"` at each step.
 
 1. Use `GET {P}` and `GET {P}/failed`. Verify `name`, `author`, `repo`, `root_dir_name`, `version`, `activated`, `failed` and `install_source`. Resolve any existing installation before writing.
-2. Check `GET {P}/market`. For a verified listing, send `POST {P}/install/github` with `repository`, `install_method: "market"` and the actual `market_plugin_id` from that listing. If absent, use the entry's `author/name`. For a custom registry, include its `registry_url`.
-3. Alternatively, send `POST {P}/install/github` with `{"repository":"https://github.com/jxy1761-bit/astrbot_plugin_fish_recall"}` or upload a verified ZIP to `POST {P}/install/upload` in the multipart field `file`. Choose only one method.
+2. Check the repository, release tag, plugin name and digest against GitHub Releases.
+3. Send `POST {P}/install/github` with `{"repository":"https://github.com/jxy1761-bit/astrbot_plugin_fish_recall"}` or upload a verified ZIP to `POST {P}/install/upload` in the multipart field `file`. Choose only one method.
 4. Read `GET {P}/{name}/config`. Check `data.config` and `data.metadata[name].items`. Deep-merge only approved changes. Stop before overwriting missing, masked or concurrently changed settings.
 5. If anything changed, send `PUT {P}/{name}/config` with the full merged settings under the JSON key `config`. Saving triggers a reload. Recheck configuration, activation and failed plugins. To reactivate a disabled installation with authorization, send `PATCH {P}/{name}/enabled` with `{"enabled":true}`.
 6. For an authorized upgrade after a backup, verify the source, target version and `updates_enabled` before sending `POST {P}/{name}/update` with `{}`. Recheck the actual state after any timeout or reload error. A failed reload can leave new settings on disk.
@@ -136,7 +137,7 @@ Verify loading separately. Restart through the existing deployment process only 
 
 ## Troubleshooting and privacy
 
-If installation fails, check the registry, version, host or container connectivity, failed plugin list and logs. For an inactive panel, verify both activation switches, administrator membership, session ID, current persona, time zone and conversation. For missing records, check the save switch, delivery format and content filters. For missing retrieval, check cooldown, tool permissions, persona capabilities and scan statistics.
+If installation fails, check the GitHub URL, version, host or container connectivity, failed plugin list and logs. For an inactive panel, verify both activation switches, administrator membership, session ID, current persona, time zone and conversation. For missing records, check the save switch, delivery format and content filters. For missing retrieval, check cooldown, tool permissions, persona capabilities and scan statistics.
 
 The SQLite database and settings are plaintext. Restrict access to the data volume, backups and dashboard. Filters cannot identify every secret. Retrieval and tool output can reach the chat model. Disabling collection alone leaves other permissions unchanged. Disable the plugin to stop processing. Archiving or uninstalling cannot clear AstrBot chat history, backups or provider records.
 

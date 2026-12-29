@@ -10,7 +10,7 @@ from contextlib import closing
 
 from astrbot.api import logger
 
-from . import book, evidence, ledger, retrieval
+from . import book, evidence, experience, ledger, retrieval
 
 
 def bounded(value, low, high, fallback):
@@ -95,6 +95,8 @@ class Library:
             norm = math.sqrt(math.sumprod(row, row))
             if not math.isfinite(norm) or norm < 1e-8:
                 raise ValueError("Invalid embedding")
+            if result and len(row) != len(result[0]):
+                raise ValueError("Inconsistent embedding dimensions")
             result.append(array("f", (value / norm for value in row)))
         self.error = ""
         return result
@@ -107,10 +109,14 @@ class Library:
                 return db.execute(
                     """SELECT d.rid,substr(group_concat(p.line,'。'),1,560) FROM dense d
                     JOIN pieces p ON d.rid=p.rid JOIN records r ON r.id=d.rid
-                    WHERE d.pending=1 AND NOT r.hidden AND p.label NOT IN ('旧表述记录','已撤销措辞')
+                    WHERE d.pending=1 AND NOT r.hidden AND r.stamp<=? AND r.lane='owner' AND p.label NOT IN ('旧表述记录','已撤销措辞')
                     AND (p.expiry IS NULL OR p.expiry=0 OR p.expiry>?)
                     GROUP BY d.rid ORDER BY d.rid DESC LIMIT ?""",
-                    (time.time(), bounded(self.embedding.get("batch_size"), 1, 32, 4)),
+                    (
+                        time.time(),
+                        time.time(),
+                        bounded(self.embedding.get("batch_size"), 1, 32, 4),
+                    ),
                 ).fetchall()
 
         def save(rows, vectors):
@@ -182,15 +188,28 @@ class Library:
                 if explicit
                 else bounded(self.memory.get("automatic_limit"), 1, 12, 4)
             )
+            local_query = query
+            if not explicit and self.memory.get("continuity") is True:
+                with closing(ledger.read(self.path)) as db:
+                    db.execute("BEGIN")
+                    local_query = experience.continue_query(
+                        db, self.scope, query, time.time()
+                    )
+                    if book.UNSAFE.search(local_query):
+                        local_query = query
             matches = book.reference(
                 self.path,
                 self.scope,
-                query,
-                vec,
+                local_query,
+                vec if local_query == query else None,
                 limit,
                 explicit,
                 threshold=bounded(self.embedding.get("threshold"), 0, 1, 0.64),
                 cooldown=bounded(self.memory.get("cooldown"), 0, 86400, 120),
+                followups=self.memory.get("followups") is True,
+                details=self.memory.get("properties") is True,
+                deep=self.embedding.get("deep") is True,
+                accelerated=self.embedding.get("accelerated") is True,
             )
             originals = list(matches["timeline"])
             if receipts:
@@ -204,7 +223,7 @@ class Library:
             matches["timeline"].sort(key=lambda item: item["at"])
             text = book.render(
                 matches,
-                query,
+                local_query,
                 explicit,
                 bounded(self.memory.get("budget"), 500, 6000, 1450),
             )
